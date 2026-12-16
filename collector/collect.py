@@ -214,6 +214,8 @@ def first_year(base, key, st, this_year, log, today=None):
     return this_year - 1
 
 
+PK_LO, PK_HI = 500, 50000  # 원/kg. 벗어나면 단위·중량 입력 오류로 보고 버림 (예: 86,400원/kg)
+
 def lot(r):
     """한 행 → (금액, kg). 정산(totprc·unit_tot_qty)과 원천(scsbd_prc×qty, unit_qty×qty) 둘 다 처리. kg 단위만."""
     u = str(r.get('unit_nm') or '').strip().lower()
@@ -229,7 +231,7 @@ def lot(r):
         return None
     if u == 'g':
         kg /= 1000.0
-    if kg <= 0 or won <= 0 or not (100 <= won / kg <= 200000):
+    if kg <= 0 or won <= 0 or not (PK_LO <= won / kg <= PK_HI):
         return None
     return won, kg
 
