@@ -1,0 +1,65 @@
+# 쪽파: 매일 GitHub 서버에서 수집 → 예측 → data/results.json 갱신 (PC가 꺼져 있어도 돎)
+# 필요한 Secrets (저장소 Settings > Secrets and variables > Actions > New repository secret):
+#   DATA_GO_KR_KEY  공공데이터포털 인증키(Decoding)
+#   KAMIS_ID        KAMIS 아이디(예: 11083)
+#   KAMIS_KEY       KAMIS 인증키
+# 쌓인 자료(CSV)는 GitHub 캐시에 보관. 캐시가 없으면 seed 브랜치의 data.zip(PC에서 올린 자료)으로 시작.
+name: daily
+on:
+  schedule:
+    - cron: '23 6 * * *'     # 한국시간 오후 3:23
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: daily
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: 자료 캐시 꺼내기
+        id: cache
+        uses: actions/cache/restore@v4
+        with:
+          path: collector/data
+          key: jjokpa-data-${{ github.run_id }}
+          restore-keys: jjokpa-data-
+      - name: 캐시가 없으면 seed 자료로 시작
+        if: steps.cache.outputs.cache-matched-key == ''
+        run: |
+          git fetch --depth 1 origin seed && git show origin/seed:data.zip > /tmp/data.zip && mkdir -p collector/data && python -c "import zipfile; zipfile.ZipFile('/tmp/data.zip').extractall('collector/data')" || echo "seed 없음 - 처음부터 받음"
+      - name: 인증키 파일 만들기
+        env:
+          K: ${{ secrets.DATA_GO_KR_KEY }}
+          KI: ${{ secrets.KAMIS_ID }}
+          KK: ${{ secrets.KAMIS_KEY }}
+        run: |
+          test -n "$K" || { echo "::error::Secrets 에 DATA_GO_KR_KEY 가 없습니다"; exit 1; }
+          printf '%s\n' "$K" > collector/key.txt
+          printf '%s\n%s\n' "$KI" "$KK" > collector/kamis_key.txt
+      - name: 수집 · 예측 · 점검
+        working-directory: collector
+        run: python run_all.py
+      - name: 자료 캐시 저장
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: collector/data
+          key: jjokpa-data-${{ github.run_id }}
+      - name: 결과 올리기
+        run: |
+          rm -f collector/key.txt collector/kamis_key.txt
+          mkdir -p data
+          cp collector/data/results.json data/results.json
+          cp collector/data/report.txt data/report.txt || true
+          git config user.name "jjokpa-bot"
+          git config user.email "jjokpa-bot@users.noreply.github.com"
+          git add data/results.json data/report.txt
+          git diff --cached --quiet && exit 0
+          git commit -m "results $(TZ=Asia/Seoul date '+%F %H:%M') (cloud)"
+          git pull --rebase -X theirs
+          git push
