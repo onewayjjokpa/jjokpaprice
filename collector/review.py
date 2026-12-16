@@ -173,6 +173,22 @@ def review(out, data, today):
     elif ls:
         add('주의', '하품', '낮은 값 물량 비중은 %d개 겨울치뿐이라 우박과의 관계는 아직 못 봅니다.' % len(ls))
 
+    # ---------- 매일 출발점 · 운영 성적 ----------
+    m0 = next((m for m in out['markets'] if m['id'] == 'all'), None)
+    nc = (m0 or {}).get('nowcast') or {}
+    t = nc.get('test') or {}
+    if t.get('n'):
+        add('확인', '엔진', '출발점 검증(과거 수요일 시점 %d건): 기준 주 평균 오차 %s · 반쯤 옮김 %s · 최근 5거래일 %s → %s' % (
+            t['n'], pct(t.get('0.0')), pct(t.get('0.5')), pct(t.get('1.0')),
+            {0.0: '기준 주 그대로', 0.5: '반쯤 옮김', 1.0: '최근 5거래일로 옮김'}.get(nc.get('alpha'), '?') + (' (오늘 적용: ×%.3f)' % nc['factor'] if nc.get('applied') else ' (오늘은 새 거래일이 없어 그대로)')))
+    tr = out.get('track') or {}
+    sc = (tr.get('score') or {}).get('all') or {}
+    if sc:
+        add('확인', '운영', '실제로 매일 낸 예측의 성적(%s부터 %d번 실행): %s' % (tr.get('since'), tr.get('runs', 0),
+            ', '.join('%s주 오차 %s·범위 안 %.0f%%(%d건)' % (h, pct(v['mape']), v['inBand'] * 100, v['n']) for h, v in sorted(sc.items(), key=lambda x: int(x[0])))))
+    elif tr.get('runs'):
+        add('주의', '운영', '매일 예측 기록 중(%s부터 %d번). 예측한 주가 지나야 채점됩니다.' % (tr.get('since'), tr['runs']))
+
     # ---------- 제언 ----------
     lv = [x['level'] for x in R]
     if any(x['area'] == '자료' and x['level'] != '확인' for x in R):

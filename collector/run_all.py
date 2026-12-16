@@ -71,9 +71,12 @@ def main():
         import shutil
         os.makedirs(os.path.join(pub, 'data'), exist_ok=True)
         shutil.copyfile(rj0, os.path.join(pub, 'data', 'results.json'))
+        for extra in ('forecast_log.csv', 'report.txt'):
+            if os.path.exists(os.path.join(DATA, extra)):
+                shutil.copyfile(os.path.join(DATA, extra), os.path.join(pub, 'data', extra))
         t0 = time.time()
         ok = True
-        for cmd in (['git', 'add', 'data/results.json'],
+        for cmd in (['git', 'add', 'data'],
                     ['git', '-c', 'user.name=jjokpa-pc', '-c', 'user.email=jjokpa-pc@users.noreply.github.com',
                      'commit', '-m', 'results ' + dt.datetime.now().strftime('%Y-%m-%d %H:%M')],
                     ['git', 'pull', '--rebase', '-X', 'theirs'],

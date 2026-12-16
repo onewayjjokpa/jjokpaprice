@@ -32,6 +32,8 @@ jobs:
         if: steps.cache.outputs.cache-matched-key == ''
         run: |
           git fetch --depth 1 origin seed && git show origin/seed:data.zip > /tmp/data.zip && mkdir -p collector/data && python -c "import zipfile; zipfile.ZipFile('/tmp/data.zip').extractall('collector/data')" || echo "seed 없음 - 처음부터 받음"
+      - name: 예측 기록 되살리기(캐시에 없으면 저장소 것)
+        run: test -f collector/data/forecast_log.csv || cp data/forecast_log.csv collector/data/ 2>/dev/null || true
       - name: 인증키 파일 만들기
         env:
           K: ${{ secrets.DATA_GO_KR_KEY }}
@@ -56,9 +58,10 @@ jobs:
           mkdir -p data
           cp collector/data/results.json data/results.json
           cp collector/data/report.txt data/report.txt || true
+          cp collector/data/forecast_log.csv data/forecast_log.csv || true
           git config user.name "jjokpa-bot"
           git config user.email "jjokpa-bot@users.noreply.github.com"
-          git add data/results.json data/report.txt
+          git add data
           git diff --cached --quiet && exit 0
           git commit -m "results $(TZ=Asia/Seoul date '+%F %H:%M') (cloud)"
           git pull --rebase -X theirs

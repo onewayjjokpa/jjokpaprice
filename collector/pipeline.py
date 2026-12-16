@@ -13,6 +13,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import engine as E
 import weather_model as WM
 import review as RV
+import nowcast as NC
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 KST = dt.timezone(dt.timedelta(hours=9))
@@ -313,11 +314,23 @@ def main():
             print('%s: 계산 실패 %s' % (label, e)); continue
         r.update({'id': sid, 'label': label, 'grade': '깐쪽파', 'basis': basis, 'source': src, 'splice': sp, 'codes': codes or sorted(auc),
                   'auctionDays': len(ad)})
+        # 출발점을 최근 5거래일로(검증해서 고른 만큼만)
+        try:
+            if basis == '경락가':
+                al, asc = NC.choose_alpha(ad, ad[0]['d'])
+                r['nowcast'] = NC.apply(r, ad, al) or {}
+                r['nowcast']['test'] = asc
+        except Exception as e:
+            r['nowcast'] = {'error': str(e)}
         out['markets'].append(r)
         acc = r['accuracy']
         print('%-5s [%s] %s~%s  평균오차 엔진 %s / 그대로 %s / 예년평균 %s  (%.0f초)' % (
             label, basis, r['testYears'][0] if r['testYears'] else '-', r['testYears'][-1] if r['testYears'] else '-',
             pct(acc['tuned']['avg']), pct(acc['naive']['avg']), pct(acc['clim']['avg']), time.time() - t0))
+    try:
+        out['track'] = NC.log_and_score(os.path.join(data, 'forecast_log.csv'), out, today)
+    except Exception as e:
+        out['track'] = {'error': str(e)}
     out['review'] = RV.review(out, data, today)
     path = os.path.join(data, 'results.json')
     tmp = path + '.tmp'
