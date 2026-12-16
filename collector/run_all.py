@@ -79,13 +79,15 @@ def main():
         for cmd in (['git', 'add', 'data'],
                     ['git', '-c', 'user.name=jjokpa-pc', '-c', 'user.email=jjokpa-pc@users.noreply.github.com',
                      'commit', '-m', 'results ' + dt.datetime.now().strftime('%Y-%m-%d %H:%M')],
-                    ['git', 'pull', '--rebase', '-X', 'theirs'],
+                    ['git', 'reset', '-q', '--hard'],
+                    ['git', '-c', 'user.name=jjokpa-pc', '-c', 'user.email=jjokpa-pc@users.noreply.github.com',
+                     'pull', '--rebase', '-X', 'theirs', 'origin', 'main'],
                     ['git', 'push', '-u', 'origin', 'HEAD']):
             p = subprocess.run(cmd, cwd=pub, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env)
             out = p.stdout.decode('utf-8', 'replace').strip()
             if out:
                 say('[업로드] ' + out.splitlines()[-1])
-            if p.returncode != 0 and 'commit' not in cmd and 'pull' not in cmd:   # 바뀐 게 없으면 commit 실패, 빈 저장소면 pull 실패 — 정상
+            if p.returncode != 0 and 'commit' not in cmd and 'pull' not in cmd and 'reset' not in cmd:   # 바뀐 게 없으면 commit 실패, 빈 저장소면 pull 실패 — 정상
                 ok = False
                 break
         res['업로드'] = (0 if ok else 5, time.time() - t0)
