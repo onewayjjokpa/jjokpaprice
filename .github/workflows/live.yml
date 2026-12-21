@@ -1,0 +1,33 @@
+# 쪽파: 폰이 공공데이터포털에 직접 못 붙을 때 쓰는 우회 시세.
+# 경매 시간대(한국시간 0~9시)엔 30분마다, 낮(9~18시)엔 1시간마다 최근 11거래일 경매 건을 data/live/ 에 올림.
+name: live
+on:
+  schedule:
+    - cron: '*/30 15-23 * * *'   # 한국시간 0:00~8:30, 30분마다
+    - cron: '17 0-9 * * *'       # 한국시간 9:17~18:17, 1시간마다
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: live
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: 최근 경매 건 받기
+        env:
+          DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
+        run: python collector/live_export.py data/live
+      - name: 올리기
+        run: |
+          git config user.name "jjokpa-bot"
+          git config user.email "jjokpa-bot@users.noreply.github.com"
+          git add -A data/live
+          git diff --cached --quiet && exit 0
+          git commit -q -m "live $(TZ=Asia/Seoul date '+%F %H:%M')"
+          for i in 1 2 3; do git pull -q --rebase -X theirs && git push -q && exit 0; sleep 5; done
+          exit 1
